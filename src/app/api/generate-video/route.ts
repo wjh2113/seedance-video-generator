@@ -1,10 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { VideoGenerationClient, Config, HeaderUtils } from 'coze-coding-dev-sdk';
+import { VideoGenerationClient, Config, HeaderUtils, Content } from 'coze-coding-dev-sdk';
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { prompt, duration = 5, resolution = '720p', ratio = '16:9' } = body;
+    const { 
+      prompt, 
+      duration = 5, 
+      resolution = '720p', 
+      ratio = '16:9',
+      imageUrl 
+    } = body;
 
     if (!prompt || typeof prompt !== 'string') {
       return NextResponse.json(
@@ -20,13 +26,25 @@ export async function POST(request: NextRequest) {
     const config = new Config();
     const client = new VideoGenerationClient(config, customHeaders);
 
-    // 构建内容
-    const content = [
-      {
-        type: 'text' as const,
-        text: prompt,
-      },
-    ];
+    // 构建内容数组
+    const content: Content[] = [];
+
+    // 如果有上传的图片，作为第一帧
+    if (imageUrl && typeof imageUrl === 'string') {
+      content.push({
+        type: 'image_url' as const,
+        image_url: {
+          url: imageUrl,
+        },
+        role: 'first_frame' as const,
+      });
+    }
+
+    // 添加文本描述
+    content.push({
+      type: 'text' as const,
+      text: prompt,
+    });
 
     // 调用 Seedance 2.0 生成视频
     const response = await client.videoGeneration(content, {
